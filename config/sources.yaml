@@ -1,0 +1,168 @@
+# sources.yaml — feed and query configuration for the Research Agent
+#
+# Read by agents/research.py (the discovery script), NOT by the agent. research.py
+# does all I/O — API queries, ranking, allocation, dedup; the classifier agent only
+# labels the slice the script hands it.
+# - `apis:`     structured endpoints (primary layer; clean metadata + trust proxies)
+# - `feeds:`    the queries worked each sweep, mapped to taxonomy scope_paths
+# - `competitors:` vendor channels watched via web fallback
+# - `defaults:` cadence and budget knobs
+#
+# The Research Agent classifies what it finds against config/focus.md and
+# config/taxonomy.yaml. The scope_path on each feed is a HINT for the most likely
+# node; the agent assigns the final scope_path per candidate from content.
+#
+# WHAT YOU MUST EDIT for your domain (everything else is reusable defaults):
+#   1. `apis.crossref.mailto`  -> your contact email (polite-pool requirement).
+#   2. `feeds`                 -> replace the examples with your own queries.
+#   3. `trust_proxies.venue_whitelist` -> the authoritative journals/venues in
+#                                 your field (this gates the "high" trust tier).
+#   4. `competitors`           -> the vendors/orgs you want to watch.
+
+project_id: "field-codex"
+
+# --- Cadence and budget ---
+defaults:
+  cadence: weekly                 # scheduled sweep frequency (config parameter)
+  max_candidates_per_sweep: 25    # per-run staging cap (budget guard)
+  per_source_page_threshold: 60   # above this page count → stage record-only + flag
+  lookback_days: 30               # scheduled-sweep window (days). research.py takes
+                                  # the window via its --since CLI flag, not this key:
+                                  # for a scheduled sweep the Editor converts
+                                  # lookback_days → --since=(today - lookback_days);
+                                  # on-demand deep harvests pass no window (full history).
+  default_freshness:              # starting point; agent overrides on content signal
+    paper: durable
+    patent: durable
+    standard: durable
+    book: durable
+    datasheet: time-sensitive
+    report: time-sensitive
+    competitor-news: ephemeral
+    competitor-talk: ephemeral
+    webpage: ephemeral
+
+# --- Structured APIs (primary retrieval layer) ---
+# All default-enabled feeds below are free and need no API key. Set your mailto.
+apis:
+  crossref:
+    enabled: true
+    base_url: "https://api.crossref.org/works"
+    notes: "Free, no key. Use is-referenced-by-count for citation proxy. Set a mailto for the polite pool."
+    mailto: "your-email@example.com"   # <-- REQUIRED: replace with a reachable address
+  openalex:
+    enabled: true
+    base_url: "https://api.openalex.org/works"
+    notes: "Free. Good for venue rank, citations, and open-access PDF URLs."
+  semantic_scholar:
+    enabled: true
+    base_url: "https://api.semanticscholar.org/graph/v1"
+    notes: "citationCount + influentialCitationCount + openAccessPdf. Rate-limited without key."
+  arxiv:
+    enabled: true
+    base_url: "https://export.arxiv.org/api/query"
+    notes: "Preprints → trust_level medium until peer-reviewed version found."
+  patentsview:
+    enabled: true
+    base_url: "https://search.patentsview.org/api/v1"
+    notes: "US patents. For EP/WO use EPO OPS or Google Patents via web fallback."
+  epo_ops:
+    enabled: false
+    base_url: "https://ops.epo.org/3.2"
+    notes: "European/WO patents. Requires OAuth credentials — enable once provisioned."
+
+# --- Web search fallback (source types no API covers) ---
+web_fallback:
+  enabled: true
+  tools: [WebSearch, WebFetch]
+  use_for: [datasheet, report, webpage, competitor-news, competitor-talk]
+  # These produce attacker-controllable candidates → flag for the human gate.
+
+# --- Feeds: the standing queries worked each sweep ---
+# Each feed: a query against one or more APIs (or web), with a scope_path hint
+# (must match a node in taxonomy.yaml) and the source_type it is expected to yield.
+# The agent still classifies per hit.
+#
+# NOTE: only quote domain-specific MULTI-WORD phrases — the script runs each
+# quoted phrase as an independent OpenAlex title.search. Generic single terms stay
+# unquoted → used in Crossref free-text only, never as standalone OA searches.
+#
+# REPLACE the two examples below with feeds for your own taxonomy nodes. You do
+# NOT need a feed per node: any leaf focus.md heading without a hand-crafted feed
+# here gets an auto-generated feed from its body text. Hand-craft a feed only when
+# you want a curated query that beats the auto-generated one.
+feeds:
+
+  - name: example-primary-feed
+    query: '("your key phrase" OR "a synonym phrase") AND (some OR qualifying OR terms)'
+    apis: [crossref, openalex, semantic_scholar]
+    scope_path: your-primary-domain/subcategory-a
+    expected_source_type: paper
+    trust_default: high
+
+  - name: example-patent-feed
+    query: '"your device class" OR "an alternative name"'
+    apis: [patentsview]
+    scope_path: your-primary-domain
+    expected_source_type: patent
+    trust_default: medium
+
+# --- Per-topic allocation (model D) ---
+# Controls how the classification budget B is distributed across topics.
+# See research-agent.md "Per-topic allocation" for the formula. Reusable default.
+allocation:
+  floor: 0                          # no minimum; weight formula steers all slots
+  kappa: 0.25                       # fraction of discoverable quality-mass = "mapped"
+
+# --- Ranking (proxy score weights, tunable) ---
+# Read by agents/research.py to compute priority ∈ [0,1] per candidate.
+# These defaults are domain-agnostic; calibrate once you have ground-truth labels.
+ranking:
+  weights:
+    keyword_match: 0.25       # fraction of feed key terms in title+abstract
+    impact: 0.30              # log-normalized citations per year
+    recency: 0.15             # exponential half-life decay
+    venue_quality: 0.15       # 1.0 if in trust_proxies.venue_whitelist, else 0.5
+    source_type_prior: 0.15   # paper 0.8, patent 0.5, standard 0.9, etc.
+  lead_priority_floor: true   # lead-matching candidates always survive the cap
+  impact_normalization:
+    citations_per_year_cap: 20.0   # cit/yr above this all score 1.0
+  recency_halflife_days: 1825     # 5 years — older papers decay but never vanish
+  source_type_prior_map:
+    paper: 0.8
+    patent: 0.5
+    standard: 0.9
+    book: 0.6
+    report: 0.4
+    datasheet: 0.3
+    webpage: 0.2
+
+# --- Trust proxies ---
+# Used by agents/research.py _provisional_trust() to assign a deterministic
+# trust_level hint from observable API metadata (venue, citation rate).
+# research.py FAILS LOUDLY if venue_whitelist is empty — fill it with the
+# authoritative venues in YOUR field, or trusted sources get downgraded.
+trust_proxies:
+  citation_per_year_threshold: 2.0   # cit/yr >= this AND venue → high
+  venue_whitelist:                    # <-- REQUIRED: the core journals/venues of your field
+    - "Replace With A Top Journal In Your Field"
+    - "Another Authoritative Venue"
+    - "A Third Trusted Venue"
+
+# --- Competitor / vendor watch (web fallback) ---
+# Web/RSS monitoring layer. These queries are scaffolding for the web-fallback
+# layer; all results are attacker-controllable → human-gated. Replace with the
+# organizations you track, or delete the section if you have none.
+competitors:
+  - name: Example Vendor
+    role: competitor
+    queries:
+      - "Example Vendor new product"
+      - "Example Vendor press release"
+    scope_path: your-primary-domain/subcategory-a
+
+# --- Lead-driven discovery ---
+# In addition to the feeds above, the Research Agent reads research/leads.yaml
+# every sweep and turns each open lead into a targeted query. No config needed
+# here — see agents/research-agent.md "Research leads → targeted queries".
+leads_driven: true

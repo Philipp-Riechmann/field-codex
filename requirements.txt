@@ -1,0 +1,14 @@
+# FieldCodex — Python dependencies
+#
+# The pipeline scripts (agents/research.py, agents/validate.py) run on the
+# standard library plus PyYAML. No API keys are required for the default feeds
+# (Crossref, OpenAlex, Semantic Scholar, arXiv all use the free polite pool;
+# set apis.crossref.mailto in config/sources.yaml to a reachable address).
+
+PyYAML>=6.0
+
+# Optional — only needed if an ingestion agent renders figure/table-heavy PDF
+# pages to images (the "A-deep" fidelity path; see agents/editor.md). The scripts
+# never import it. Install on demand:
+#   pip install pymupdf
+# pymupdf>=1.23

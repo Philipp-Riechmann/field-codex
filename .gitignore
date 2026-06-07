@@ -1,0 +1,30 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Obsidian workspace/editor state (not project content)
+.obsidian/
+
+# Claude / tooling local state
+.claude/
+
+# Transient research-pipeline artifacts (candidates.json, candidates-slice.json,
+# decisions.json) — see agents/editor.md "Research command"
+tmp/
+candidates.json
+
+# Copyrighted source PDFs (not distributable)
+raw/
+wiki/sources/raw/
+
+# Transient inbox drops (keep the directory, not its contents)
+inbox/candidates/*.pdf
+inbox/candidates/*.meta.yaml
+
+# Dev-logs (local working state, not published)
+dev-logs/
+
+# OS cruft
+.DS_Store
+Thumbs.db

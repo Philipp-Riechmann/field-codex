@@ -1,0 +1,31 @@
+# taxonomy.yaml — scope_path tree
+# Each node represents a valid scope_path prefix.
+# Wiki folder structure mirrors this tree.
+# Items filed at any level; path-prefix matching enables hierarchical queries.
+#
+# How it's used:
+#   - Every entity page carries a `scope_path` that must be a prefix-path through
+#     this tree (e.g. "your-primary-domain/subcategory-a").
+#   - The pipeline validates scope_paths against this file and rejects unknowns.
+#   - Headings in focus.md should line up with these nodes (that's where scope
+#     prose + priorities live).
+#
+# REPLACE the placeholder tree below with your own domain. Keep the shape:
+#   - One or more top-level roots.
+#   - Nest as deep as your field needs; leaf nodes are `{}`.
+#   - Use kebab-case, singular-or-plural consistently (be consistent, not perfect).
+#
+# A common, optional pattern is two peer roots — one for concrete artifacts
+# (products / designs / vendors) and one for the underlying science — with a
+# routing rule in focus.md to decide which a given source belongs to.
+
+your-primary-domain:
+  subcategory-a:
+    leaf-one: {}
+    leaf-two: {}
+  subcategory-b:
+    leaf-three: {}
+
+your-secondary-domain:
+  subcategory-c: {}
+  subcategory-d: {}

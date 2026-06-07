@@ -1,0 +1,17 @@
+# research/leads.yaml — entities and topics needing dedicated sources
+# Filed by the Wiki Agent when entity data is insufficient for a full page.
+# Consumed by the Research Agent and Editor for ingestion prioritization.
+#
+# Each entry:
+#   entity:      name of the entity
+#   type:        entity type (equipment, vendor, fundamentals, etc. — see schema.yaml)
+#   scope_path:  taxonomy position
+#   context:     what is known and why more data is needed
+#   source:      which source page filed this lead
+#   date_filed:  ISO 8601 date
+#   status:      open | resolved | deferred
+#
+# Starts empty. The Wiki Agent appends entries below as it ingests sources and
+# finds gaps; you can also seed known gaps here by hand before the first run.
+
+# --- Leads will be appended below by the Wiki Agent ---

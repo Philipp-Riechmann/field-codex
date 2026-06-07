@@ -1,0 +1,19 @@
+# Project identity — the SINGLE SOURCE OF TRUTH for the tool's name.
+#
+# The whole repo refers to the project through two canonical tokens:
+#   - `FieldCodex`   (display name, PascalCase)  -> used in docs, prose, UA string
+#   - `field-codex`  (slug, kebab-case)          -> repo/package name, project_id
+#
+# To rebrand everything in one command (rewrites both tokens across every text
+# file and updates this file):
+#
+#   python tools/rename.py "Your New Name"
+#
+# See tools/rename.py for what it touches. Keep name usages spelled EXACTLY as
+# the tokens above so the rename stays a clean find-and-replace.
+
+name: FieldCodex
+slug: field-codex
+tagline: >-
+  Point it at a technical field; it builds an interlinked wiki of the
+  literature, patents, and competitor activity.

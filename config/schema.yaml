@@ -1,0 +1,316 @@
+# schema.yaml — core + project extension field definitions
+# Version: 1.1.0
+#
+# Every record (source or entity) carries core fields.
+# Some core fields are required only on sources (marked source_only).
+# Project extension fields add domain-specific metadata.
+# Entity-type-specific fields are defined per type.
+#
+# Frontmatter is split into DISPLAY fields (useful to human readers) and
+# META fields (system bookkeeping, nested under `meta:` in frontmatter).
+# This reduces visual clutter when viewing pages in Source/Edit mode.
+#
+# Formatting conventions:
+#   - Math: use Obsidian LaTeX — $...$ inline, $$...$$ display
+#   - Dates: ISO 8601 (YYYY-MM-DD) everywhere
+#   - Filenames: kebab-case.md (lowercase, hyphens, no spaces)
+#   - Page titles: Title Case in frontmatter `title` field
+#   - Links: standard markdown [Display Text](relative/path.md), not wikilinks
+#   - Line 1 of every wiki page must be exactly `---` (YAML frontmatter fence)
+
+schema_version: "1.1.0"
+focus_version: "1.0.0"
+
+# --- Frontmatter field classification ---
+#
+# DISPLAY fields (top-level in frontmatter — visible, useful to readers):
+#   title, id, type, aliases, tags, summary, source_count, created,
+#   last_updated, role (vendor), status (standard/rd_project),
+#   source_type, trust_level, authors, publication_date, doi,
+#   relevance_score, plus type-specific display fields
+#
+# META fields (nested under `meta:` — system bookkeeping):
+#   scope_path, secondary_scope_paths, schema_version, focus_version,
+#   project_id, raw_file, source_url, retrieval_date, freshness_relevance,
+#   privacy, date_ingested, overview_scope
+
+# --- Core fields ---
+core:
+  # -- Display fields --
+  id:
+    type: string
+    required: true
+    placement: display
+    format: "<type>/<slug>"
+    description: >
+      Unique identifier. Format: type/slug
+      e.g., "source/author-2014", "equipment/example-product-a"
+
+  summary:
+    type: string
+    required: true
+    placement: display
+    description: Brief description (1-3 sentences)
+
+  # -- Meta fields (nested under meta:) --
+  scope_path:
+    type: string
+    required: true
+    placement: meta
+    description: >
+      Primary position in the taxonomy tree.
+      Must be a valid path in taxonomy.yaml.
+      Path-prefix matching enables hierarchical queries.
+
+  secondary_scope_paths:
+    type: list[string]
+    required: false
+    placement: meta
+    description: >
+      Optional additional taxonomy paths where this content is also relevant.
+      These are taxonomy paths (like scope_path), not freeform tags.
+      Distinguished from `tags` which are freeform keywords.
+
+  schema_version:
+    type: string
+    required: true
+    placement: meta
+    description: Which version of this schema was active at creation/last update
+
+  focus_version:
+    type: string
+    required: true
+    placement: meta
+    description: Which version of focus.md was active at creation/last update
+
+  project_id:
+    type: string
+    required: true
+    placement: meta
+    description: Which project instance this belongs to
+
+  # --- Source-only core fields (not required on entity pages) ---
+  source_url:
+    type: string
+    required: source_only
+    placement: meta
+    description: Origin URL, DOI, or file path. Required on sources, omit on entities.
+
+  retrieval_date:
+    type: date
+    required: source_only
+    placement: meta
+    description: When the source was obtained (ISO 8601). Required on sources, omit on entities.
+
+  raw_file:
+    type: string
+    required: source_only
+    placement: meta
+    description: >
+      Path to the immutable source file in raw/ folder.
+      Required on sources, omit on entities.
+      Format: raw/<filename>
+
+# --- Source-specific fields (project extension) ---
+source_fields:
+  source_type:
+    type: enum
+    required: true
+    placement: display
+    values:
+      - paper
+      - patent
+      - datasheet
+      - standard
+      - book
+      - report
+      - webpage
+      - competitor-news
+      - competitor-talk
+      - internal-report
+      - internal-data
+      - internal-deck
+    description: Classification of the source document
+
+  trust_level:
+    type: enum
+    required: true
+    placement: display
+    values: [high, medium, low]
+    description: How reliable is this source?
+
+  freshness_relevance:
+    type: enum
+    required: true
+    placement: meta
+    values: [durable, time-sensitive, ephemeral]
+    description: How quickly does it go stale?
+
+  privacy:
+    type: enum
+    required: true
+    placement: meta
+    values: [public, internal, restricted]
+    description: Access control level
+
+  relevance_score:
+    type: object
+    required: true
+    placement: display
+    description: >
+      Relevance scoring. Three dimensions, each 1-3. Composite (sum)
+      drives ingestion tier: 7-9 full, 4-6 partial, 1-3 record-only.
+    fields:
+      topic_fit:
+        type: integer
+        range: [1, 3]
+        description: Alignment with focus.md scope definition
+      data_density:
+        type: integer
+        range: [1, 3]
+        description: Concrete numbers, equations, or data contributed
+      novelty:
+        type: integer
+        range: [1, 3]
+        description: Shifts understanding vs. confirms existing knowledge
+
+  ingestion_tier_override:
+    type: enum
+    required: false
+    placement: display
+    values: [full, partial, record-only]
+    description: >
+      Human/Editor override of the relevance-score-derived ingestion tier.
+      If set, overrides the composite score for this source.
+      Recorded for auditability.
+
+  superseded_by:
+    type: string
+    required: false
+    placement: display
+    description: >
+      ID of the source that supersedes this one (e.g., "source/vendor-b-product-2023").
+      Set during source staleness review. Triggers citation updates on next entity page touch.
+
+# --- Entity-common fields ---
+entity_common:
+  source_count:
+    type: integer
+    required: true
+    placement: display
+    description: Number of sources that have contributed to this page. Increment on each new source.
+  parent:
+    type: string
+    required: false
+    placement: display
+    description: >
+      ID of the parent entity page (e.g., "equipment/example-product-a").
+      Creates a sub-category hierarchy: this entity is a specific instance or
+      sub-type of the parent. Parent must be of the same entity type.
+      The index renders children nested under their parent.
+  created:
+    type: date
+    required: true
+    placement: display
+    description: When this entity page was first created
+  last_updated:
+    type: date
+    required: true
+    placement: display
+    description: When this entity page was last modified
+
+# --- Entity types ---
+# A general-purpose default set. Rename/add/remove to fit your domain (e.g. a
+# materials project might rename `equipment` → `material`). Each type maps to a
+# wiki/ subfolder and may declare extra type-specific fields.
+entity_types:
+  equipment:
+    folder: equipment/
+    description: Hardware, technology, measurement devices
+    extra_fields: {}
+
+  process:
+    folder: processes/
+    description: Unit operations, industrial processes
+    extra_fields: {}
+
+  vendor:
+    folder: vendors/
+    description: Suppliers, manufacturers, licensors
+    extra_fields:
+      role:
+        type: enum
+        values: [vendor, competitor, both]
+        required: true
+        placement: display
+
+  fundamentals:
+    folder: fundamentals/
+    description: Theory, parameters, metrics, models
+    extra_fields: {}
+
+  standard:
+    folder: standards/
+    description: Industry standards and regulations
+    extra_fields:
+      issuing_body:
+        type: string
+        required: true
+        placement: display
+      designation:
+        type: string
+        required: true
+        placement: display
+      year:
+        type: integer
+        required: true
+        placement: display
+      status:
+        type: enum
+        values: [active, superseded, withdrawn]
+        required: true
+        placement: display
+
+  rd_project:
+    folder: projects/
+    description: Internal R&D projects with own focus, timeline, hypotheses
+    extra_fields:
+      status:
+        type: enum
+        values: [active, completed, paused, cancelled]
+        required: true
+        placement: display
+
+  analysis:
+    folder: analyses/
+    description: Filed answers to specific research questions (created only on user request)
+    extra_fields:
+      question:
+        type: string
+        required: true
+        placement: display
+        description: The specific research question this analysis answers
+
+  overview:
+    folder: overviews/
+    description: >
+      Per-taxonomy-node or per-project executive summary.
+      One overview per scope_path level that has content, plus one general overview.
+      Aggregates across all entities under that node — the user's primary reading layer.
+    extra_fields:
+      overview_scope:
+        type: string
+        required: true
+        placement: meta
+        description: >
+          The scope_path node or project_id this overview summarizes.
+          "general" for the top-level wiki overview.
+
+  general_overview:
+    folder: overviews/
+    filename: general.md
+    description: >
+      Top-level wiki overview. Contains: current state snapshot with thematic trends,
+      latest changelog, links to all category overviews, and archived previous changelogs.
+      There is exactly one general overview per wiki.
+    singleton: true

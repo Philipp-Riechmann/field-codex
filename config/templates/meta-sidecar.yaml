@@ -1,0 +1,73 @@
+# meta-sidecar.yaml — TEMPLATE for the inbox handoff package
+#
+# The Research Agent writes one `<slug>.meta.yaml` next to each raw file it
+# stages in inbox/candidates/. This is the SAME package the Editor assembles by hand
+# in the MVP — the Wiki Agent cannot tell which produced it.
+#
+# Format authority: docs/handoff-format.md. Enums: config/schema.yaml.
+# Copy this file, fill every field, and write it as inbox/candidates/<slug>.meta.yaml.
+#
+# Note on relevance: relevance_score is NOT part of this package. The Wiki Agent
+# computes the authoritative topic_fit/data_density/novelty from the full text at
+# ingest. The Research Agent's preliminary, abstract-only triage estimate goes in
+# `notes`, clearly labelled.
+
+# 1. Source file pointer — the raw document staged alongside this sidecar.
+#    The Wiki Agent reads this file itself (handles PDF/HTML/text extraction).
+file_path: "inbox/candidates/<slug>.pdf"
+
+# 2. Research metadata — every field conforms to config/schema.yaml enums.
+research_metadata:
+  source_type: "paper"            # paper | patent | datasheet | standard | book |
+                                  # report | webpage | competitor-news |
+                                  # competitor-talk | internal-report |
+                                  # internal-data | internal-deck
+  trust_level: "high"             # high | medium | low  (from observable proxies)
+  freshness_relevance: "durable"  # durable | time-sensitive | ephemeral
+  privacy: "public"               # public (externally discovered) | internal | restricted
+  scope_path: "your-primary-domain/subcategory-a"
+  secondary_scope_paths:          # optional; [] if none
+    - "your-secondary-domain/subcategory-c"
+
+# 2b. Ingestion tier override (optional) — usually omitted (leave null).
+# Leave null to let the Wiki Agent's composite relevance score pick the tier.
+# Set to full | partial | record-only ONLY to force the tier. The Wiki Agent
+# mirrors it into the source-page frontmatter (meta.ingestion_tier_override)
+# for audit. It lives at the handoff top level, not inside research_metadata
+# (it is a processing directive, not a schema source field).
+# Format authority: docs/handoff-format.md.
+ingestion_tier_override: null
+
+# 3. Source origin
+source_url: "https://doi.org/10.xxxx/xxxxx"   # DOI / canonical URL / patent link; null if none
+retrieval_date: "2026-05-31"                  # ISO 8601, the day it was fetched
+
+# 4. Project context
+project_id: "field-codex"
+
+# 5. Notes (free text) — context for the Wiki Agent and the human.
+#    Include: which feed/lead surfaced it, full-text availability, near-duplicate
+#    relationships, and the preliminary triage score (clearly labelled).
+notes: >
+  Surfaced by feed 'example-primary-feed'. Full text retrieved (OA PDF).
+  triage: topic_fit≈3, data_density≈2 (abstract only), novelty≈2 — strong fit.
+
+# ---------------------------------------------------------------------------
+# WORKED EXAMPLE (delete when using as a template)
+# ---------------------------------------------------------------------------
+# file_path: "inbox/candidates/smith2024-example-source.pdf"
+# research_metadata:
+#   source_type: "paper"
+#   trust_level: "high"            # peer-reviewed, established venue, cited
+#   freshness_relevance: "durable"
+#   privacy: "public"
+#   scope_path: "your-primary-domain/subcategory-a"
+#   secondary_scope_paths:
+#     - "your-secondary-domain/subcategory-c"
+# source_url: "https://doi.org/10.1016/j.example.2024.xxxxx"
+# retrieval_date: "2026-05-28"
+# project_id: "field-codex"
+# notes: >
+#   Surfaced by feed 'example-primary-feed' AND addresses open lead
+#   'Example dataset needed for subcategory-a'. Full text retrieved.
+#   triage: topic_fit≈3, data_density≈3, novelty≈2.
